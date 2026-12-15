@@ -28,6 +28,6 @@ spring:
         transcription: none
 mercadopago:
   access-token: ${MP_ACCESS_TOKEN}
-  otification-url: ${MP_NOTIFICATION_URL:https://example.com/api/payments/webhook}
+  notification-url: ${MP_NOTIFICATION_URL:https://example.com/api/payments/webhook}
 server:
   port: 8080

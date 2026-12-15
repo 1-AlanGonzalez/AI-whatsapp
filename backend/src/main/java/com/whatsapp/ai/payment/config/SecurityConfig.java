@@ -13,7 +13,7 @@ public class SecurityConfig {
         http
                 .csrf(csrf -> csrf.disable())
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/api/payments/**").permitAll()
+                        .requestMatchers("/api/payments/**", "/api/orders/**", "/error").permitAll()
                         .anyRequest().authenticated()
                 );
         return http.build();
