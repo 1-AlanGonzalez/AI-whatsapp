@@ -16,7 +16,12 @@ public class SecurityConfig {
         http
             .csrf(AbstractHttpConfigurer::disable)
             .authorizeHttpRequests(auth -> auth
-                .requestMatchers("/webhook/**", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
+                .requestMatchers(
+                    "/webhook/**",
+                    "/swagger-ui/**",
+                    "/v3/api-docs/**",
+                    "/api/payments/**"
+                ).permitAll()
                 .anyRequest().authenticated()
             );
         return http.build();
