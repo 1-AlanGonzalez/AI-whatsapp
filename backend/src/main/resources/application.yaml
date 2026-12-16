@@ -7,24 +7,42 @@ spring:
   application:
     name: ai
   datasource:
-    url: jdbc:postgresql://localhost:5433/${POSTGRES_DB:whatsapp_ai}?options=-c%20TimeZone=UTC
+    url: jdbc:postgresql://localhost:5433/${POSTGRES_DB:whatsapp_ai}
     username: ${POSTGRES_USER:postgres}
     password: ${POSTGRES_PASSWORD:postgres}
-    driver-class-name: org.postgresql.Driver
   jpa:
     hibernate:
       ddl-auto: validate # cada ves que arrancamos el programa hibernate valida que la base de datos este en el estado correcto con el modelo, si no lo esta lanza un error
     show-sql: true
+    open-in-view: false
   flyway:
     enabled: true
     locations: classpath:db/migration
+  ai:
+    model:
+      chat: none
+      embedding: none
+      image: none
+      moderation: none
+      audio:
+        speech: none
+        transcription: none
+
 whatsapp:
   api:
     base-url: https://graph.facebook.com/v21.0
     phone-number-id: ${WHATSAPP_PHONE_ID:test-phone-id}
     access-token: ${WHATSAPP_ACCESS_TOKEN:test-access-token}
     verify-token: ${WHATSAPP_VERIFY_TOKEN:mi-verify-token}
+
 openai:
   api-key: ${OPENAI_API_KEY:}
   model: ${OPENAI_MODEL:gpt-4o-mini}
   base-url: ${OPENAI_BASE_URL:https://api.openai.com/v1}
+
+mercadopago:
+  access-token: ${MP_ACCESS_TOKEN:test-mp-token}
+  notification-url: ${MP_NOTIFICATION_URL:https://example.com/api/payments/webhook}
+
+server:
+  port: 8080
