@@ -9,13 +9,14 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 @RestControllerAdvice(basePackages = "com.whatsapp.ai.order")
 public class OrderExceptionHandler {
 
-    @ExceptionHandler({OrderNotFoundException.class, OrderItemNotFoundException.class})
+    @ExceptionHandler({OrderNotFoundException.class, OrderItemNotFoundException.class,
+            ProductNotFoundException.class})
     public ProblemDetail handleNotFound(RuntimeException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, ex.getMessage());
     }
 
-    @ExceptionHandler(InvalidOrderStateException.class)
-    public ProblemDetail handleInvalidState(InvalidOrderStateException ex) {
+    @ExceptionHandler({InvalidOrderStateException.class, ProductNotAvailableException.class})
+    public ProblemDetail handleConflict(RuntimeException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
     }
 
@@ -23,4 +24,6 @@ public class OrderExceptionHandler {
     public ProblemDetail handleBadRequest(IllegalArgumentException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage());
     }
+
+
 }

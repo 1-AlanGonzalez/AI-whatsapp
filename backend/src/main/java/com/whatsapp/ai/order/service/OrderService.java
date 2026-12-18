@@ -1,9 +1,13 @@
 package com.whatsapp.ai.order.service;
 
+import com.whatsapp.ai.catalog.entity.Product;
+import com.whatsapp.ai.catalog.repository.ProductRepository;
 import com.whatsapp.ai.order.dto.AddItemRequest;
 import com.whatsapp.ai.order.dto.OrderResponse;
 import com.whatsapp.ai.order.entity.Order;
 import com.whatsapp.ai.order.exception.OrderNotFoundException;
+import com.whatsapp.ai.order.exception.ProductNotAvailableException;
+import com.whatsapp.ai.order.exception.ProductNotFoundException;
 import com.whatsapp.ai.order.repository.OrderRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -21,9 +25,11 @@ import org.springframework.transaction.annotation.Transactional;
 public class OrderService {
 
     private final OrderRepository orderRepository;
+    private final ProductRepository productRepository;
 
-    public OrderService(OrderRepository orderRepository) {
+    public OrderService(OrderRepository orderRepository, ProductRepository productRepository) {
         this.orderRepository = orderRepository;
+        this.productRepository = productRepository;
     }
 
     /** Crea un pedido vacío en estado PENDING. */
@@ -38,11 +44,15 @@ public class OrderService {
 
     public OrderResponse addItem(Long orderId, AddItemRequest request) {
         Order order = findOrder(orderId);
-        // TODO: reemplazar por productService.findById(request.productId())
-        // y usar el nombre y el precio reales del producto.
-        order.addItem(request.productId(), request.productName(),
-                request.unitPrice(), request.quantity());
-        // saveAndFlush fuerza el INSERT ahora, así la respuesta ya trae el id del ítem.
+
+        Product product = productRepository.findById(request.productId())
+                .orElseThrow(() -> new ProductNotFoundException(request.productId()));
+
+        if (product.getAvailable() == false) {
+            throw new ProductNotAvailableException(product.getName());
+        }
+
+        order.addItem(product.getId(), product.getName(), product.getPrice(), request.quantity());
         return OrderResponse.from(orderRepository.saveAndFlush(order));
     }
 
