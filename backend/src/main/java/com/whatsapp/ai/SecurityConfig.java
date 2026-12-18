@@ -20,7 +20,9 @@ public class SecurityConfig {
                     "/webhook/**",
                     "/swagger-ui/**",
                     "/v3/api-docs/**",
-                    "/api/payments/**"
+                    "/api/payments/**",
+                    "/api/categories/**",
+                    "/api/products/**"
                 ).permitAll()
                 .anyRequest().authenticated()
             );
