@@ -21,7 +21,9 @@ public class SecurityConfig {
                     "/swagger-ui/**",
                     "/v3/api-docs/**",
                     "/api/payments/**",
-                        "/api/orders/**"
+                        "/api/orders/**",
+                    "/api/categories/**",
+                    "/api/products/**"
                 ).permitAll()
                 .anyRequest().authenticated()
             );
