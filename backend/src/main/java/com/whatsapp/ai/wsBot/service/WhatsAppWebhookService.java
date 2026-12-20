@@ -1,5 +1,6 @@
 package com.whatsapp.ai.wsBot.service;
 
+import com.whatsapp.ai.assistant.service.AssistantService;
 import com.whatsapp.ai.wsBot.dto.MessageDTO;
 import com.whatsapp.ai.wsBot.entity.Message;
 import com.whatsapp.ai.wsBot.repository.MessageRepository;
@@ -18,7 +19,7 @@ import org.slf4j.LoggerFactory;
 @Service
 public class WhatsAppWebhookService {
     private final MessageRepository messageRepository;
-    private final OpenAiService openAiService;
+    private final AssistantService assistantService;
     private final WhatsAppSenderService whatsAppSenderService;
     private final String expectedVerifyToken;
     // Logger para registrar información en la consola o en archivos de registro.
@@ -28,10 +29,13 @@ public class WhatsAppWebhookService {
 
     public WhatsAppWebhookService(
         // antes de llamar a el constructor busca el valor de whatsapp.api.verify-token en .env, si no lo encuentra usa "mi-verify-token" como valor por defecto.
-        @Value("${whatsapp.api.verify-token:mi-verify-token}") String expectedVerifyToken, MessageRepository messageRepository, OpenAiService openAiService, WhatsAppSenderService whatsAppSenderService) {
-    this.expectedVerifyToken = expectedVerifyToken;
+        @Value("${whatsapp.api.verify-token:mi-verify-token}") String expectedVerifyToken,
+        MessageRepository messageRepository,
+        AssistantService assistantService,
+        WhatsAppSenderService whatsAppSenderService) {
+        this.expectedVerifyToken = expectedVerifyToken;
         this.messageRepository = messageRepository;
-        this.openAiService = openAiService;
+        this.assistantService = assistantService;
         this.whatsAppSenderService = whatsAppSenderService;
     }
 
@@ -44,19 +48,20 @@ public class WhatsAppWebhookService {
             }
         return null;
     }
+
     public void processWebhookBody(String entity) {
         if (entity == null || entity.isEmpty()) {
             throw new IllegalArgumentException("Webhook body is empty");
         }
-        try{
+        try {
             // objectmapper traduce el texto entre json y estructura java, pasarlo de JSON a objeto o arbol de java(leer o deslizar) y viceversa.
             // readTree() convierte el String JSON en una estructura de arbol como un arbol de nodos anidadas donde son JsonNode, clase de jackson que representa un nodo
             JsonNode jsonNode = objectMapper.readTree(entity);
             JsonNode messageNode = jsonNode.path("entry").path(0).path("changes").path(0).path("value").path("messages");
-            if(messageNode.isArray() && !messageNode.isEmpty()){
+            if (messageNode.isArray() && !messageNode.isEmpty()) {
                 JsonNode msgNode = messageNode.get(0);
                 // comprueba que el nodo text exista y asegurarnos que sea un texto por si nos llegara a mandar otra cosa que no sea un texto, para que no nos de error al intentar acceder a un nodo que no existe.
-                if(!msgNode.path("text").isMissingNode()){
+                if (!msgNode.path("text").isMissingNode()) {
                     String from = msgNode.path("from").asText();
                     String msgId = msgNode.path("id").asText();
                     String msgBody = msgNode.path("text").path("body").asText();
@@ -64,9 +69,10 @@ public class WhatsAppWebhookService {
                     MessageDTO messageDTO = new MessageDTO(from, msgId, msgBody);
                     saveMessage(messageDTO);
 
-                    // Generamos la respuesta usando OpenAI y enviamos el mensaje de vuelta al usuario.
+                    // Generamos la respuesta usando AssistantService (Ollama + catálogo en PostgreSQL) y la enviamos por WhatsApp.
                     try {
-                        String aiReply = openAiService.generateReply(msgBody);
+                        // Le pasamos el mensaje a la AI, con el numero para que vea el historial que tuvo con dicho cliente y no pierda el contexto de nada
+                        String aiReply = assistantService.reply(from, msgBody);
                         if (aiReply != null && !aiReply.isBlank()) {
                             whatsAppSenderService.sendTextMessage(from, aiReply);
                             saveOutboundMessage(from, aiReply);
@@ -74,15 +80,11 @@ public class WhatsAppWebhookService {
                     } catch (Exception ex) {
                         log.error("Error generating or sending AI reply to {}", from, ex);
                     }
-                }
-                else{
+                } else {
                     log.info("Received a message that is not text, ignoring.");
                 }
-            
             }
-
-
-        }catch(Exception e){
+        } catch (Exception e) {
             log.error("Error processing webhook body", e);
             throw new RuntimeException("Error processing webhook body", e);
         }

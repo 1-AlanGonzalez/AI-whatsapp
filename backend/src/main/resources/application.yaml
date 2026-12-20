@@ -20,13 +20,19 @@ spring:
     locations: classpath:db/migration
   ai:
     model:
-      chat: none
+      chat: openai
       embedding: none
       image: none
       moderation: none
       audio:
         speech: none
         transcription: none
+    openai:
+      api-key: ${OPENAI_API_KEY}
+      base-url: ${OPENAI_BASE_URL}
+      chat:
+        options:
+          model: ${OPENAI_MODEL}
 
 whatsapp:
   api:
