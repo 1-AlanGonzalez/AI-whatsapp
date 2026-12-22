@@ -1,17 +1,12 @@
+
 package com.whatsapp.ai.payment.dto;
 
-import jakarta.validation.constraints.*;
-
-import java.math.BigDecimal;
-
-// Representa el cuerpo que recibirá el backend para generar un enlace de pago
-// title: nombre del producto o servicio
-// amount: importe que se cobrará
-// payerEmail: correo del comprador
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
 
 public record CreatePaymentRequest(
-        @NotBlank String orderId,
-        @NotBlank String title,
-        @NotNull @Positive @Digits(integer = 10, fraction = 2) BigDecimal amount,
+        @NotNull @Positive Long orderId,
         @NotBlank @Email String payerEmail
 ) {}

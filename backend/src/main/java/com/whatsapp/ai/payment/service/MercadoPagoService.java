@@ -9,9 +9,17 @@ import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
-
+import com.whatsapp.ai.order.entity.Order;
+import com.whatsapp.ai.order.entity.OrderStatus;
+import com.whatsapp.ai.order.repository.OrderRepository;
+import com.whatsapp.ai.order.exception.OrderNotFoundException;
+import com.whatsapp.ai.payment.entity.Payment;
+import com.whatsapp.ai.payment.repository.PaymentRepository;
+import org.springframework.transaction.annotation.Transactional;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.math.BigDecimal;
 
 /**
  * Se comunica con la API de Mercado Pago (Checkout Pro):
@@ -25,10 +33,17 @@ public class MercadoPagoService {
     private String notificationUrl;
 
     private final RestClient restClient;
+    private final OrderRepository orderRepository;
+    private final PaymentRepository paymentRepository;
 
     public MercadoPagoService(
-            @Value("${mercadopago.access-token}") String accessToken
+            @Value("${mercadopago.access-token}") String accessToken,
+            OrderRepository orderRepository,
+            PaymentRepository paymentRepository
     ) {
+        this.orderRepository = orderRepository;
+        this.paymentRepository = paymentRepository;
+
         this.restClient = RestClient.builder()
                 .baseUrl("https://api.mercadopago.com")
                 .defaultHeader(
@@ -40,26 +55,44 @@ public class MercadoPagoService {
                         MediaType.APPLICATION_JSON_VALUE
                 )
                 .build();
-
-        System.out.println("Token length: " + accessToken.length()
-                + " starts: " + accessToken.substring(0, 8));
     }
 
 
 
+    @Transactional
     public PaymentLinkResponse createPaymentLink(CreatePaymentRequest request) {
 
-        Map<String, Object> item = Map.of(
-                "title", request.title(),
-                "quantity", 1,
-                "unit_price", request.amount(),
-                "currency_id", "ARS"
-        );
+        Order order = orderRepository.findById(request.orderId())
+                .orElseThrow(() -> new OrderNotFoundException(request.orderId()));
+
+        if (order.getStatus() != OrderStatus.PENDING) {
+            throw new IllegalStateException(
+                    "Solo se pueden generar pagos para pedidos pendientes"
+            );
+        }
+
+        if (order.getItems().isEmpty() ||
+                order.getTotal().compareTo(BigDecimal.ZERO) <= 0) {
+            throw new IllegalStateException(
+                    "No se puede generar un pago para un pedido vacío"
+            );
+        }
+
+        List<Map<String, Object>> items = new ArrayList<>();
+
+        order.getItems().forEach(orderItem -> {
+            items.add(Map.of(
+                    "title", orderItem.getProductName(),
+                    "quantity", orderItem.getQuantity(),
+                    "unit_price", orderItem.getUnitPrice(),
+                    "currency_id", "ARS"
+            ));
+        });
 
         Map<String, Object> body = Map.of(
-                "items", List.of(item),
+                "items", items,
                 "payer", Map.of("email", request.payerEmail()),
-                "external_reference", request.orderId(),
+                "external_reference", order.getId().toString(),
                 "notification_url", notificationUrl
         );
 
@@ -70,17 +103,37 @@ public class MercadoPagoService {
                     .retrieve()
                     .body(PreferenceResponse.class);
 
-            return new PaymentLinkResponse(
-                    request.orderId(),
+            if (response == null || response.id() == null ||
+                    response.initPoint() == null) {
+                throw new IllegalStateException(
+                        "Mercado Pago devolvió una preferencia incompleta"
+                );
+            }
+
+            Payment payment = new Payment(
+                    order,
+                    response.id(),
                     response.initPoint(),
-                    "pending"
+                    "PENDING"
             );
+
+            paymentRepository.save(payment);
+
+            return new PaymentLinkResponse(
+                    order.getId(),
+                    response.id(),
+                    response.initPoint(),
+                    "PENDING"
+            );
+
         } catch (RestClientResponseException e) {
             throw new IllegalStateException(
                     "Error de Mercado Pago: HTTP " + e.getStatusCode().value()
-                            + " - " + e.getResponseBodyAsString(), e);
+                            + " - " + e.getResponseBodyAsString(), e
+            );
         }
     }
+
     private record PreferenceResponse(
             String id,
             @JsonProperty("init_point") String initPoint

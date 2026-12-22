@@ -38,7 +38,9 @@ public class PaymentController {
     @PostMapping
     public ResponseEntity<PaymentLinkResponse> createPayment(
             @Valid @RequestBody CreatePaymentRequest request) {
-        return ResponseEntity.ok(mercadoPagoService.createPaymentLink(request));
+        return ResponseEntity.ok(
+                mercadoPagoService.createPaymentLink(request)
+        );
     }
 
     @GetMapping("/{paymentId}")
