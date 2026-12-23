@@ -22,17 +22,44 @@ public class PaymentController {
         this.mercadoPagoService = mercadoPagoService;
     }
 
+    // Extrae el identificador.
+    // Llama al servicio.
+    // Devuelve HTTP 200 si se procesa correctamente.
+    // Devuelve HTTP 500 si ocurre un error, permitiendo que Mercado Pago reintente la notificación.
     @PostMapping("/webhook")
     public ResponseEntity<Void> webhook(@RequestBody Map<String, Object> payload) {
-        log.info("Webhook recibido: {}", payload);
+        log.info("Webhook recibido de Mercado Pago");
 
-        if ("payment".equals(payload.get("type"))) {
-            Map<?, ?> data = (Map<?, ?>) payload.get("data");
+        try {
+            // Verificamos que la notificación corresponda a un pago.
+            if (!"payment".equals(payload.get("type"))) {
+                return ResponseEntity.ok().build();
+            }
+
+            // Extraemos el ID del pago informado por Mercado Pago.
+            Object dataObject = payload.get("data");
+
+            if (!(dataObject instanceof Map<?, ?> data)
+                    || data.get("id") == null) {
+                log.warn("Notificación recibida sin ID de pago");
+                return ResponseEntity.badRequest().build();
+            }
+
             String paymentId = String.valueOf(data.get("id"));
-            log.info("Estado del pago: {}", mercadoPagoService.getPaymentStatus(paymentId));
-        }
 
-        return ResponseEntity.ok().build();
+            // Delegamos la verificación y actualización al servicio.
+            mercadoPagoService.processPaymentNotification(paymentId);
+
+            log.info("Notificación de pago procesada correctamente: {}", paymentId);
+
+            return ResponseEntity.ok().build();
+
+        } catch (Exception e) {
+            log.error("Error al procesar la notificación de Mercado Pago", e);
+
+            // Respondemos con error para que Mercado Pago pueda reintentar.
+            return ResponseEntity.internalServerError().build();
+        }
     }
 
     @PostMapping
